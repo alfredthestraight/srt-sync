@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SRT Sync — Code Visualization</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e0e0e0; padding: 24px; }
+  h1 { text-align: center; font-size: 1.5rem; color: #a78bfa; margin-bottom: 6px; }
+  .subtitle { text-align: center; color: #6b7280; font-size: 0.85rem; margin-bottom: 32px; }
+
+  /* ── Pipeline ────────────────────────────────────────────────────── */
+  .pipeline { display: flex; align-items: flex-start; justify-content: center; gap: 0; flex-wrap: nowrap; margin-bottom: 48px; }
+  .step { display: flex; flex-direction: column; align-items: center; }
+  .step-box {
+    width: 148px; padding: 14px 10px; border-radius: 10px; text-align: center;
+    cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
+    border: 2px solid transparent;
+  }
+  .step-box:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+  .step-box.active { border-color: #a78bfa !important; }
+  .step-icon { font-size: 1.8rem; margin-bottom: 6px; }
+  .step-num { font-size: 0.65rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; margin-bottom: 3px; }
+  .step-title { font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
+  .step-file { font-size: 0.68rem; margin-top: 5px; font-family: monospace; opacity: 0.7; }
+  .arrow { align-self: center; font-size: 1.4rem; color: #4b5563; padding: 0 4px; margin-top: -20px; }
+  .branch { align-self: center; display: flex; flex-direction: column; align-items: center; padding: 0 4px; margin-top: -20px; }
+  .branch-label { font-size: 0.62rem; color: #6b7280; }
+
+  .s1 { background: #1e1b4b; border-color: #4f46e5; }
+  .s2 { background: #1a2e1a; border-color: #16a34a; }
+  .s3 { background: #1c1917; border-color: #d97706; }
+  .s4 { background: #1c1917; border-color: #ef4444; }
+  .s5 { background: #1e1e2e; border-color: #6366f1; }
+  .s6 { background: #1a1a2e; border-color: #8b5cf6; }
+
+  /* ── Detail panel ────────────────────────────────────────────────── */
+  .detail { background: #161b27; border: 1px solid #2d3748; border-radius: 12px; padding: 24px; margin-bottom: 40px; min-height: 160px; }
+  .detail h2 { font-size: 1rem; color: #a78bfa; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .detail-col h3 { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #6b7280; margin-bottom: 8px; }
+  .detail-col ul { list-style: none; padding: 0; }
+  .detail-col li { font-size: 0.82rem; padding: 3px 0; border-bottom: 1px solid #1f2937; display: flex; gap: 6px; }
+  .detail-col li::before { content: '›'; color: #a78bfa; }
+  code { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.78rem; background: #1f2937; padding: 1px 4px; border-radius: 3px; color: #93c5fd; }
+
+  /* ── Module map ──────────────────────────────────────────────────── */
+  .section-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 14px; }
+  .modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 40px; }
+  .module-card { background: #161b27; border: 1px solid #2d3748; border-radius: 10px; padding: 16px; }
+  .module-card h3 { font-family: monospace; font-size: 0.85rem; color: #93c5fd; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .module-card h3 span { color: #4b5563; font-size: 0.72rem; }
+  .fn-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid #1f2937; }
+  .fn-name { font-family: monospace; font-size: 0.78rem; color: #86efac; }
+  .fn-pub { font-size: 0.65rem; background: #1f2937; color: #6b7280; padding: 1px 4px; border-radius: 3px; }
+  .fn-pub.pub { color: #fbbf24; }
+  .fn-desc { font-size: 0.75rem; color: #9ca3af; }
+
+  /* ── Data flow ───────────────────────────────────────────────────── */
+  .dataflow { display: flex; flex-direction: column; gap: 8px; margin-bottom: 40px; }
+  .flow-row { display: flex; align-items: center; gap: 0; font-size: 0.8rem; }
+  .flow-node { padding: 8px 14px; border-radius: 6px; white-space: nowrap; font-family: monospace; font-size: 0.78rem; }
+  .flow-type { font-size: 0.7rem; color: #6b7280; padding: 0 8px; }
+  .flow-arrow { color: #374151; font-size: 1rem; }
+  .fn-blue  { background: #1e3a5f; border: 1px solid #3b82f6; color: #93c5fd; }
+  .fn-green { background: #14351f; border: 1px solid #22c55e; color: #86efac; }
+  .fn-amber { background: #3b2508; border: 1px solid #f59e0b; color: #fcd34d; }
+  .fn-red   { background: #3b0d0d; border: 1px solid #ef4444; color: #fca5a5; }
+  .fn-purple{ background: #1e1537; border: 1px solid #8b5cf6; color: #c4b5fd; }
+
+  /* ── Key decisions ───────────────────────────────────────────────── */
+  .decisions { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .dec-card { background: #161b27; border-left: 3px solid #a78bfa; border-radius: 0 8px 8px 0; padding: 12px 14px; }
+  .dec-card h4 { font-size: 0.78rem; font-weight: 700; color: #c4b5fd; margin-bottom: 6px; }
+  .dec-card p { font-size: 0.75rem; color: #9ca3af; line-height: 1.5; }
+
+  /* ── External libs ───────────────────────────────────────────────── */
+  .libs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; }
+  .lib-badge { background: #1f2937; border: 1px solid #374151; border-radius: 20px; padding: 5px 14px; font-size: 0.78rem; font-family: monospace; color: #d1d5db; }
+  .lib-badge span { color: #6b7280; font-size: 0.68rem; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<h1>SRT Sync Tool</h1>
+<p class="subtitle">Automated subtitle timing correction — code architecture visualization</p>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- PIPELINE                                                          -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="section-title">Pipeline (click a step for details)</div>
+<div class="pipeline">
+
+  <div class="step">
+    <div class="step-box s1 active" onclick="show(0)" id="b0">
+      <div class="step-icon">🔍</div>
+      <div class="step-num">Step 1</div>
+      <div class="step-title">SRT Validation</div>
+      <div class="step-file">validator.py</div>
+    </div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <div class="step">
+    <div class="step-box s2" onclick="show(1)" id="b1">
+      <div class="step-icon">🧹</div>
+      <div class="step-num">Step 2</div>
+      <div class="step-title">Clean Descriptions</div>
+      <div class="step-file">cleaner.py</div>
+    </div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <div class="step">
+    <div class="step-box s3" onclick="show(2)" id="b2">
+      <div class="step-icon">🎙️</div>
+      <div class="step-num">Step 3</div>
+      <div class="step-title">Sync Check</div>
+      <div class="step-file">sync_checker.py</div>
+    </div>
+  </div>
+
+  <div class="branch">
+    <div class="branch-label">if offset ≥ threshold</div>
+    <div style="color:#4b5563;font-size:1.4rem;">→</div>
+    <div class="branch-label"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-box s4" onclick="show(3)" id="b3">
+      <div class="step-icon">⏱️</div>
+      <div class="step-num">Step 4</div>
+      <div class="step-title">Fix Timestamps</div>
+      <div class="step-file">sync_fixer.py</div>
+    </div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <div class="step">
+    <div class="step-box s5" onclick="show(4)" id="b4">
+      <div class="step-icon">💾</div>
+      <div class="step-num">Output</div>
+      <div class="step-title">Write SRT</div>
+      <div class="step-file">srt_parser.py</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Detail panel -->
+<div class="detail" id="detail"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- MODULE MAP                                                        -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="section-title" style="margin-top:8px">Module Map</div>
+<div class="modules">
+
+  <div class="module-card">
+    <h3>main.py <span>orchestrator</span></h3>
+    <div class="fn-row"><span class="fn-name">main()</span><span class="fn-pub pub">pub</span><span class="fn-desc">loads config, runs all 4 pipeline steps</span></div>
+    <div class="fn-row"><span class="fn-name">_load_config()</span><span class="fn-pub">priv</span><span class="fn-desc">JSON → dict</span></div>
+    <div class="fn-row"><span class="fn-name">_output_path()</span><span class="fn-pub">priv</span><span class="fn-desc">builds output filename (<code>_synced.srt</code>)</span></div>
+    <div class="fn-row"><span class="fn-name">_banner()</span><span class="fn-pub">priv</span><span class="fn-desc">console section heading</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>srt_parser.py <span>I/O</span></h3>
+    <div class="fn-row"><span class="fn-name">read_srt()</span><span class="fn-pub pub">pub</span><span class="fn-desc">chardet → decode → parse → (entries, enc)</span></div>
+    <div class="fn-row"><span class="fn-name">write_srt()</span><span class="fn-pub pub">pub</span><span class="fn-desc">compose → write UTF-8 with LF</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>validator.py <span>hard gate</span></h3>
+    <div class="fn-row"><span class="fn-name">SRTValidator.validate()</span><span class="fn-pub pub">pub</span><span class="fn-desc">runs 3 checks, returns issue list</span></div>
+    <div class="fn-row"><span class="fn-name">_check_encoding()</span><span class="fn-pub">priv</span><span class="fn-desc">null bytes, confidence, replacement chars</span></div>
+    <div class="fn-row"><span class="fn-name">_check_format()</span><span class="fn-pub">priv</span><span class="fn-desc">block-by-block: index, timestamp, content</span></div>
+    <div class="fn-row"><span class="fn-name">_check_overlaps()</span><span class="fn-pub">priv</span><span class="fn-desc"><code>entry[i].end &gt; entry[i+1].start</code></span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>cleaner.py <span>text cleanup</span></h3>
+    <div class="fn-row"><span class="fn-name">SRTCleaner.clean()</span><span class="fn-pub pub">pub</span><span class="fn-desc">strips entries, re-indexes, returns dropped count</span></div>
+    <div class="fn-row"><span class="fn-name">_clean_content()</span><span class="fn-pub">priv</span><span class="fn-desc">per-line pass, rebuilds content string</span></div>
+    <div class="fn-row"><span class="fn-name">_clean_line()</span><span class="fn-pub">priv</span><span class="fn-desc"><code>[…]</code> removal · <code>♪…♪</code> removal</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>sync_checker.py <span>Whisper + fuzzy match</span></h3>
+    <div class="fn-row"><span class="fn-name">SyncChecker.check()</span><span class="fn-pub pub">pub</span><span class="fn-desc">→ (offset_s, is_synced)</span></div>
+    <div class="fn-row"><span class="fn-name">_clip_starts()</span><span class="fn-pub">priv</span><span class="fn-desc">N evenly-spaced positions 0%–100%</span></div>
+    <div class="fn-row"><span class="fn-name">_transcribe_clip()</span><span class="fn-pub">priv</span><span class="fn-desc">ffmpeg WAV → Whisper → segments</span></div>
+    <div class="fn-row"><span class="fn-name">_compute_offsets()</span><span class="fn-pub">priv</span><span class="fn-desc">fuzzy match Whisper↔SRT → offsets list</span></div>
+    <div class="fn-row"><span class="fn-name">_reject_outliers()</span><span class="fn-pub">priv</span><span class="fn-desc">IQR fence (±1.5×IQR)</span></div>
+    <div class="fn-row"><span class="fn-name">_load/_save_transcription()</span><span class="fn-pub">priv</span><span class="fn-desc">SRT cache with WHISPER_CACHE header</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>sync_fixer.py <span>timestamp shift</span></h3>
+    <div class="fn-row"><span class="fn-name">SyncFixer.fix()</span><span class="fn-pub pub">pub</span><span class="fn-desc">adds <code>timedelta(offset)</code>, clamps to zero</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>misc_functions.py <span>utility / standalone</span></h3>
+    <div class="fn-row"><span class="fn-name">get_speech_timestamps()</span><span class="fn-pub pub">pub</span><span class="fn-desc">audio clip → Whisper → (start, end) pairs</span></div>
+    <div class="fn-row"><span class="fn-name">check_subtitle_speech_compat()</span><span class="fn-pub pub">pub</span><span class="fn-desc">cross-checks speech vs SRT within window</span></div>
+    <div class="fn-row"><span class="fn-name">_compatible()</span><span class="fn-pub">priv</span><span class="fn-desc"><code>gap = max(a₀,b₀) − min(a₁,b₁) ≤ tol</code></span></div>
+    <div class="fn-row"><span class="fn-name">_load_srt_segments()</span><span class="fn-pub">priv</span><span class="fn-desc">chardet + srt.parse, filters to window</span></div>
+    <div class="fn-row"><span class="fn-name">_get_whisper_model()</span><span class="fn-pub">priv</span><span class="fn-desc">module-level model cache</span></div>
+  </div>
+
+  <div class="module-card">
+    <h3>tests/test_misc_functions.py <span>unit tests</span></h3>
+    <div class="fn-row"><span class="fn-name">test_aligned()</span><span class="fn-pub pub">test</span><span class="fn-desc">3 matching pairs within 60 ms → ok=True</span></div>
+    <div class="fn-row"><span class="fn-name">test_not_aligned()</span><span class="fn-pub pub">test</span><span class="fn-desc">completely mismatched → 2+2 issues</span></div>
+    <div class="fn-row"><span class="fn-name">_make_srt()</span><span class="fn-pub">helper</span><span class="fn-desc">writes temp .srt file from tuple list</span></div>
+    <div class="fn-row"><span class="fn-name">_srt_time()</span><span class="fn-pub">helper</span><span class="fn-desc">seconds → <code>HH:MM:SS,mmm</code></span></div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- DATA FLOW                                                         -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="section-title">Data Flow through the Pipeline</div>
+<div class="dataflow">
+
+  <div class="flow-row">
+    <div class="flow-node fn-blue">config.json</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-purple">main.py</div>
+    <div class="flow-type">reads video_path, srt_path, whisper settings</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="flow-node fn-purple">main.py</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-blue">SRTValidator</div>
+    <div class="flow-type">srt_path → issues: list[str]  (empty = pass)</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="flow-node fn-purple">main.py</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-green">read_srt()</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-green">SRTCleaner.clean()</div>
+    <div class="flow-type">entries: list[Subtitle], dropped: int</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="flow-node fn-purple">main.py</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber">SyncChecker.check()</div>
+    <div class="flow-type">→ (offset: float, is_synced: bool)</div>
+  </div>
+
+  <div class="flow-row" style="padding-left:32px">
+    <div class="flow-node fn-amber">_clip_starts()</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber">_transcribe_clip()</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber">_compute_offsets()</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber">_reject_outliers()</div>
+    <div class="flow-type">→ median offset</div>
+  </div>
+
+  <div class="flow-row" style="padding-left:48px;opacity:0.7">
+    <div class="flow-node fn-amber" style="font-size:0.72rem">ffmpeg WAV clip</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber" style="font-size:0.72rem">Whisper segments</div>
+    <div class="flow-arrow"> → </div>
+    <div class="flow-node fn-amber" style="font-size:0.72rem">rapidfuzz token_sort_ratio</div>
+    <div class="flow-type">cached to .whisper.srt</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="flow-node fn-red">SyncFixer.fix()</div>
+    <div class="flow-type">entries + timedelta(offset) → clamped entries</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="flow-node fn-green">write_srt()</div>
+    <div class="flow-type">→  *_synced.srt  (UTF-8, LF line endings)</div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- KEY DESIGN DECISIONS                                              -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="section-title">Key Design Decisions</div>
+<div class="decisions" style="margin-bottom:40px">
+  <div class="dec-card">
+    <h4>Median, not mean</h4>
+    <p>Offset is the median of all matched pairs. Robust against a few bad fuzzy matches that would skew the mean.</p>
+  </div>
+  <div class="dec-card">
+    <h4>IQR outlier rejection</h4>
+    <p>Offsets outside q1−1.5×IQR .. q3+1.5×IQR are discarded before the final median, needing ≥ 3 survivors.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Gap-based compatibility</h4>
+    <p><code>gap = max(a₀,b₀) − min(a₁,b₁)</code>. Negative when overlapping (always ok). Checked against tolerance, not expanded intervals.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Transcription caching</h4>
+    <p>Whisper output stored as <code>.whisper.srt</code> with a JSON header. Invalidated on model, sample settings, or video mtime change.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Clip sampling 0%–100%</h4>
+    <p>Clips are evenly spaced across the full duration. Original 10%–90% bug missed the opening scene where sync problems are most obvious.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Hard-gate validation</h4>
+    <p>Encoding and format checks run before anything else and exit immediately on failure. No point running Whisper on a broken file.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Remove [brackets], keep (parens)</h4>
+    <p>Square brackets are always sound descriptions in English SRTs. Parentheses are also used for genuine dialogue so they are left intact.</p>
+  </div>
+  <div class="dec-card">
+    <h4>Timestamp clamping</h4>
+    <p>When a negative offset would push a subtitle before t=0, start is clamped to zero but the original duration is preserved.</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- EXTERNAL LIBRARIES                                                -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="section-title">External Libraries</div>
+<div class="libs">
+  <div class="lib-badge">srt <span>parse · compose SRT files</span></div>
+  <div class="lib-badge">chardet <span>encoding detection</span></div>
+  <div class="lib-badge">openai-whisper <span>speech transcription</span></div>
+  <div class="lib-badge">ffmpeg-python <span>audio extraction to WAV</span></div>
+  <div class="lib-badge">rapidfuzz <span>token_sort_ratio fuzzy matching</span></div>
+  <div class="lib-badge">numpy <span>median · percentile · IQR</span></div>
+  <div class="lib-badge">pytest <span>unit test runner</span></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- STEP DETAILS DATA + SCRIPT                                        -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<script>
+const steps = [
+  {
+    icon: '🔍', title: 'Step 1 — SRT Validation (Hard Gate)',
+    left: { heading: 'What it checks', items: [
+      'Encoding: null bytes, chardet confidence &lt; 70%, replacement chars (&#65533;)',
+      'Format: per-block — numeric index, timestamp regex, start &lt; end, non-empty content',
+      'Overlaps: entry[i].end &gt; entry[i+1].start reported in ms',
+    ]},
+    right: { heading: 'Behaviour', items: [
+      'Fails loudly with a bullet list of every issue found',
+      'Stops the whole pipeline — no further steps run',
+      'Encoding check short-circuits if critical (null bytes, decode failure)',
+      'Manual block parse used (srt library is too lenient)',
+    ]},
+  },
+  {
+    icon: '🧹', title: 'Step 2 — Remove Sound Descriptions',
+    left: { heading: 'What gets removed', items: [
+      '<code>[applause]</code>, <code>[music]</code>, any <code>[…]</code> bracketed text',
+      'Music note pairs: <code>♪ text ♪</code>',
+      'Lines that become purely ♪ / ♫ / dashes after cleaning',
+      'Whole entries whose content becomes empty',
+    ]},
+    right: { heading: 'What stays', items: [
+      'Parenthetical content <code>(laughs)</code> — also used in real dialogue',
+      'HTML tags like <code>&lt;i&gt;</code> are preserved',
+      'Remaining entries are re-indexed from 1',
+      'Dropped count is printed to console',
+    ]},
+  },
+  {
+    icon: '🎙️', title: 'Step 3 — Sync Check',
+    left: { heading: 'Algorithm', items: [
+      '1. Probe video duration with ffmpeg',
+      '2. Pick N clip starts evenly spaced 0%–100%',
+      '3. Extract each as 16 kHz mono WAV → Whisper transcribe',
+      '4. Fuzzy-match each Whisper segment to best unused SRT entry (token_sort_ratio ≥ 60)',
+      '5. Record offset = whisper_abs_start − srt_start per match',
+      '6. IQR outlier rejection, then median of survivors',
+      '7. <code>abs(median) &lt; sync_threshold</code> → synced',
+    ]},
+    right: { heading: 'Caching', items: [
+      'Transcription saved as <code>video.mp4.whisper.srt</code>',
+      'Header: <code>WHISPER_CACHE {json_key}</code>',
+      'Cache key: model name, num_samples, sample_duration, video mtime',
+      'Stale cache → re-transcribe automatically',
+      'Debug mode prints every match with score + offset',
+    ]},
+  },
+  {
+    icon: '⏱️', title: 'Step 4 — Fix Timestamps',
+    left: { heading: 'What it does', items: [
+      'Adds <code>timedelta(seconds=offset)</code> to every entry\'s start and end',
+      'offset &gt; 0 → subtitles pushed later (SRT was early)',
+      'offset &lt; 0 → subtitles pulled earlier (SRT was late)',
+    ]},
+    right: { heading: 'Edge cases', items: [
+      'If new_start &lt; 0 → clamp to 0, preserve original duration from zero',
+      'If new_end ≤ 0 → set to 1 ms (entry cannot vanish)',
+      'Deep copy used — original entries not mutated',
+    ]},
+  },
+  {
+    icon: '💾', title: 'Output — Write SRT',
+    left: { heading: 'File written', items: [
+      'Default path: <code>&lt;original_stem&gt;_synced.srt</code> next to the original',
+      'Custom path via <code>output_srt_path</code> in config.json',
+      'Encoding: UTF-8, LF line endings',
+    ]},
+    right: { heading: 'Also written when synced', items: [
+      'Cleaned SRT (sound descriptions removed) is still saved even if no time fix needed',
+      'Whisper transcription cache saved alongside the video file',
+    ]},
+  },
+];
+
+function show(i) {
+  document.querySelectorAll('.step-box').forEach((b,j) => b.classList.toggle('active', i===j));
+  const s = steps[i];
+  document.getElementById('detail').innerHTML = `
+    <h2>${s.icon} ${s.title}</h2>
+    <div class="detail-grid">
+      <div class="detail-col">
+        <h3>${s.left.heading}</h3>
+        <ul>${s.left.items.map(x=>`<li>${x}</li>`).join('')}</ul>
+      </div>
+      <div class="detail-col">
+        <h3>${s.right.heading}</h3>
+        <ul>${s.right.items.map(x=>`<li>${x}</li>`).join('')}</ul>
+      </div>
+    </div>`;
+}
+show(0);
+</script>
+</body>
+</html>

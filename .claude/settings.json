@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "context-engineering@context-engineering-marketplace": true,
+    "superpowers@superpowers-marketplace": true
+  }
+}

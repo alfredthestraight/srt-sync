@@ -1,0 +1,23 @@
+{
+  "skill_name": "hebrew-translation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I've got a folder multilingual_subtitles2/ with arabic.srt, english.srt and polish.srt for the same film. Make me a hebrew.srt. Use the Arabic file for the timing and cue numbers, and use the English and Polish to make sure the meaning comes out right.",
+      "expected_output": "A hebrew.srt with exactly the Arabic file's cue count, indices and timestamps, Hebrew text translated from Arabic and cross-checked against English/Polish, UTF-8 BOM + CRLF, plus a report of the gender/idiom/transliteration judgment calls.",
+      "files": ["multilingual_subtitles2/arabic.srt", "multilingual_subtitles2/english.srt", "multilingual_subtitles2/polish.srt"]
+    },
+    {
+      "id": 2,
+      "prompt": "Here are english.srt and arabic.srt for the same movie. I only really trust the English meaning but I want the Hebrew subtitles to line up with the Arabic timing. Can you build the Hebrew version and then double-check it for grammar mistakes before you give it to me?",
+      "expected_output": "Hebrew .srt keyed to Arabic timing, translated with English as the meaning reference, followed by an explicit self-review pass that catches Hebrew grammar errors (gender agreement, hollow-root verbs, etc.) and a short report of corrections made.",
+      "files": ["multilingual_subtitles/arabic.srt", "multilingual_subtitles/english.srt"]
+    },
+    {
+      "id": 3,
+      "prompt": "Go over the hebrew.srt I already have in multilingual_subtitles2/ and tell me every word that's grammatically wrong in Hebrew (things like 'הביאת'), then fix them. Skip names and places. Compare against the english.srt and polish.srt in the same folder so you don't change meaning.",
+      "expected_output": "A grammar/naturalness audit of the existing hebrew.srt that lists each genuine error (excluding names/places) with the correct form, applies the fixes in place, cross-references english/polish for meaning, and confirms the file structure is unchanged afterward.",
+      "files": ["multilingual_subtitles2/hebrew.srt", "multilingual_subtitles2/english.srt", "multilingual_subtitles2/polish.srt"]
+    }
+  ]
+}

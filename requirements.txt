@@ -1,0 +1,22 @@
+# Core SRT handling
+srt>=3.5.3
+
+# Encoding detection
+chardet>=5.0.0
+
+# Audio transcription — installs PyTorch automatically
+openai-whisper>=20231117
+
+# ffmpeg Python bindings (also requires ffmpeg binary on PATH)
+ffmpeg-python>=0.2.0
+
+# Fast fuzzy text matching
+rapidfuzz>=3.0.0
+
+# Numerical operations
+numpy>=1.24.0
+
+# Sentence embeddings for the srt-translation-sync skill (content matching
+# across paraphrased subtitle translations) — torch is already pulled in by
+# openai-whisper above.
+sentence-transformers>=3.0.0
